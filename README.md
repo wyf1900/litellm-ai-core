@@ -1,25 +1,34 @@
 # LiteLLM -> SAP AI Core
 
-This repo exposes SAP AI Core behind a local LiteLLM proxy with three client-facing APIs:
+This repo exposes SAP AI Core behind a local LiteLLM proxy, so coding agents can talk to SAP-hosted models through their own native API. One proxy (default `http://127.0.0.1:4000`), one key, four client-facing API shapes:
 
-- OpenAI `Responses API` for `Codex`
-- Anthropic `Messages API` for `Claude Code`
-- OpenAI-compatible `Embeddings API` for embedding clients
+- OpenAI `Responses API` (`/v1/responses`) — for **Codex**
+- Anthropic `Messages API` (`/v1/messages`) — for **Claude Code**
+- OpenAI `Chat Completions` (`/v1/chat/completions`) — for most generic agents
+- Google `generateContent` (`/v1beta/models/{model}:generateContent`) — for **Antigravity CLI (`agy`)**, Gemini models only
 
-The complete proxy model list lives in [litellm.proxy.yaml](./litellm.proxy.yaml). The aliases below are the names clients should use when calling the proxy.
+The endpoint you call only decides the wire format; the `model` field in the body decides which SAP model runs. The complete model list lives in [litellm.proxy.yaml](./litellm.proxy.yaml); the aliases listed further down are what clients should use.
+
+> Tip: if you manage agents with a switcher like **cc-switch**, just point each one at the proxy (base URL + the master key + a model alias) — you don't need to `source` the per-client `*.env.sh` scripts.
 
 ## Quick Start
+
+First-time setup — install deps and create your `env.sh` from the template:
+
+```bash
+uv sync                      # create .venv from uv.lock
+cp env.sh.example env.sh     # then edit env.sh with your SAP AI Core credentials
+```
 
 Start the proxy:
 
 ```bash
-cd /Users/I522852/Dev/ai/litellm-ai-core
 ./run_proxy.sh
 ```
 
-Use `./run_proxy.sh`, not `.venv/bin/litellm` directly. The wrapper exports the repo root on `PYTHONPATH` and enables the local Codex bridge patch described below.
+Use `./run_proxy.sh`, not `.venv/bin/litellm` directly. The wrapper exports the repo root on `PYTHONPATH` (so the local startup patches load) and sets a few env defaults.
 
-The proxy reads SAP AI Core credentials and local proxy settings from [env.sh](./env.sh).
+The proxy reads SAP AI Core credentials and local proxy settings from [env.sh](./env.sh) (gitignored — see [Configuration](#configuration-envsh) below).
 
 Defaults:
 
@@ -36,6 +45,28 @@ export LITELLM_PROXY_BASE_URL="http://127.0.0.1:${LITELLM_PROXY_PORT}"
 ```
 
 If you change the port, update Codex `base_url` and any client base URLs to the same port.
+
+## Configuration (`env.sh`)
+
+Copy [env.sh.example](./env.sh.example) to `env.sh` and fill it in. `env.sh` is **gitignored** because it holds secrets — never commit it. `run_proxy.sh` and the client `*.env.sh` scripts all `source` it.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `AICORE_AUTH_URL` | ✅ | XSUAA OAuth token URL from your SAP AI Core service key. |
+| `AICORE_CLIENT_ID` | ✅ | XSUAA client id. |
+| `AICORE_CLIENT_SECRET` | ✅ | XSUAA client secret. **Secret.** |
+| `AICORE_BASE_URL` | ✅ | AI Core API base, ending in `/v2`. |
+| `AICORE_RESOURCE_GROUP` | ✅ | AI Core resource group (usually `default`). |
+| `AICORE_SERVICE_KEY` | alt | Full service-key JSON in one var; if set, the five above may be omitted. |
+| `LITELLM_MASTER_KEY` | ✅ | Bearer key every client uses to call the proxy. Pick a random string. **Secret.** |
+| `LITELLM_PROXY_HOST` / `LITELLM_PROXY_PORT` | — | Where the proxy binds (default `127.0.0.1:4000`). |
+| `LITELLM_PROXY_BASE_URL` | — | Full base URL clients use (derived from host/port by default). |
+| `DATABASE_URL` | optional | Postgres DSN for LiteLLM's DB-backed spend/keys/logs. Only needed if you set `store_model_in_db: true` in [litellm.proxy.yaml](./litellm.proxy.yaml); leave unset for the plain proxy. |
+| `SAP_CODEX_MODEL` / `SAP_CODEX_FALLBACK_MODEL` | — | Default model aliases for Codex. |
+| `SAP_CLAUDE_MODEL` | — | Default model alias for Claude Code. |
+| `SAP_ANTIGRAVITY_MODEL` | — | Default Gemini alias for Antigravity CLI. |
+
+Validate credentials without the proxy: `source ./env.sh && .venv/bin/python verify_sap_setup.py`.
 
 ## Codex
 
