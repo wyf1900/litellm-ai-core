@@ -1,0 +1,67 @@
+model_list:
+  # OpenAI
+  - model_name: gpt-6-astra
+    litellm_params:
+      model: sap/gpt-6-astra
+
+  - model_name: gpt-6-luna
+    litellm_params:
+      model: sap/gpt-6-luna
+
+  - model_name: gpt-6.1-sol
+    litellm_params:
+      model: sap/gpt-6.1-sol
+
+  - model_name: gpt-6.1-terra
+    litellm_params:
+      model: sap/gpt-6.1-terra
+
+  # Anthropic
+  - model_name: claude-opus-4.8
+    litellm_params:
+      model: sap/anthropic--claude-4.8-opus
+      model_version: "1"
+
+  - model_name: claude-sonnet-4.6
+    litellm_params:
+      model: sap/anthropic--claude-4.6-sonnet
+      model_version: "1"
+
+  - model_name: claude-haiku-4.5
+    litellm_params:
+      model: sap/anthropic--claude-4.5-haiku
+      model_version: "1"
+
+  # Google
+  - model_name: gemini-4-argon
+    litellm_params:
+      model: sap/gemini-4-argon
+
+  - model_name: gemini-4-neon
+    litellm_params:
+      model: sap/gemini-4-neon
+
+  - model_name: gemini-4-hydrogen
+    litellm_params:
+      model: sap/gemini-4-hydrogen
+
+  - model_name: gemini-4-carbon
+    litellm_params:
+      model: sap/gemini-4-carbon
+
+  - model_name: gemini-3-pro-image
+    litellm_params:
+      model: sap/gemini-3-pro-image
+      model_version: "001"
+
+  - model_name: gemini-3.1-flash-image
+    litellm_params:
+      model: sap/gemini-3.1-flash-image
+      model_version: "001"
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  store_model_in_db: false
+
+litellm_settings:
+  drop_params: true
