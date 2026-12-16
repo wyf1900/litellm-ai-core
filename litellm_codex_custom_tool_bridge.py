@@ -225,17 +225,19 @@ def install() -> None:
             **kwargs,
         )
 
-    def patched_is_tool_output(input_item: Any) -> bool:
-        return original_is_tool_output(input_item) or (
+    def patched_is_tool_output(input_item: Any, *args: Any, **kwargs: Any) -> bool:
+        return original_is_tool_output(input_item, *args, **kwargs) or (
             _to_dict(input_item).get("type") == "custom_tool_call_output"
         )
 
-    def patched_is_function_call(input_item: Any) -> bool:
-        return original_is_function_call(input_item) or (
+    def patched_is_function_call(input_item: Any, *args: Any, **kwargs: Any) -> bool:
+        return original_is_function_call(input_item, *args, **kwargs) or (
             _to_dict(input_item).get("type") == "custom_tool_call"
         )
 
-    def patched_transform_function_call(function_call: Dict[str, Any]) -> list:
+    def patched_transform_function_call(
+        function_call: Dict[str, Any], *args: Any, **kwargs: Any
+    ) -> list:
         function_call_dict = _to_dict(function_call)
         if function_call_dict.get("type") == "custom_tool_call":
             bridged_function_call = dict(function_call_dict)
@@ -243,19 +245,23 @@ def install() -> None:
                 {"input": bridged_function_call.get("input") or ""},
                 ensure_ascii=True,
             )
-            return original_transform_function_call(bridged_function_call)
+            return original_transform_function_call(bridged_function_call, *args, **kwargs)
 
-        return original_transform_function_call(function_call)
+        return original_transform_function_call(function_call, *args, **kwargs)
 
     def patched_transform_response(
         request_input: Any,
         responses_api_request: Dict[str, Any],
         chat_completion_response: Any,
+        *args: Any,
+        **kwargs: Any,
     ) -> Any:
         response = original_transform_response(
-            request_input=request_input,
-            responses_api_request=responses_api_request,
-            chat_completion_response=chat_completion_response,
+            request_input,
+            responses_api_request,
+            chat_completion_response,
+            *args,
+            **kwargs,
         )
 
         if "tools" in responses_api_request:

@@ -72,7 +72,13 @@ Upgraded 1.83.14 → 1.113.5 on branch `upgrade-litellm`. Findings:
   `/v1/responses` + `/v1/chat/completions` (gpt-6.1-sol), `/v1beta/.../generateContent`
   (gemini-4-neon).
 - ✅ The Codex bridge (`litellm_codex_custom_tool_bridge.py`) still imports and
-  `install()`s — the internal symbols it monkeypatches survived the version jump.
+  `install()`s. **Caveat found later:** a basic Responses call passes, but the
+  function-call *input* path hit a signature drift — litellm 1.113.5 added kwargs
+  (`self_named_namespace_members`, `member_chat_names`, `member_name`) to
+  `_transform_responses_api_function_call_to_chat_completion_message`, which the bridge's
+  fixed-arity wrapper rejected with `TypeError` (500 on every real Codex turn). Fixed by
+  making the bridge wrappers pass-through (`*args, **kwargs`). Lesson: smoke-test the
+  *function-call* path, not just plain chat, after any LiteLLM upgrade.
 - ✅ The old vendored `client_metadata` pop in `sap/chat/transformation.py` is **gone and
   no longer referenced** in 1.113.5; the basic Messages call works without it. (Vendor
   drift / README tech-debt resolved by the upgrade — re-confirm with a Claude Code run,
