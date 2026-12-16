@@ -5,6 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 source "$ROOT_DIR/env.sh"
 
+export PATH="$ROOT_DIR/.venv/bin:$PATH"
 export PYTHONPATH="$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
 export LITELLM_ENABLE_CODEX_CUSTOM_TOOL_BRIDGE="${LITELLM_ENABLE_CODEX_CUSTOM_TOOL_BRIDGE:-1}"
 

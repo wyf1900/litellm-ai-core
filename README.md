@@ -63,10 +63,15 @@ This matches the current `~/.codex/config.toml` setup, which still uses:
 
 ## Known Local Patches
 
-Two local startup patches are loaded via `sitecustomize.py` (which the proxy picks up because `run_proxy.sh` puts the repo root on `PYTHONPATH`):
+Two local startup modules are loaded via `sitecustomize.py` (which the proxy picks up because `run_proxy.sh` puts the repo root on `PYTHONPATH`):
 
-- **`litellm_sap_schema_coercion.py`** (always on; disable with `LITELLM_ENABLE_SAP_SCHEMA_COERCION=0`). Coerces proto3-JSON string-encoded integer JSON Schema constraints (`minLength`/`maxLength`/`minItems`/`maxItems`/`minProperties`/`maxProperties`) to numbers inside the SAP `transform_request` choke point. Without it, tool schemas from the Antigravity CLI (`agy`) are rejected by SAP with `400 - LLM Module: value at ... must be a number`. See [docs/SAP_PITFALLS.md](./docs/SAP_PITFALLS.md) #11.
-- **`litellm_codex_custom_tool_bridge.py`** (enabled by `LITELLM_ENABLE_CODEX_CUSTOM_TOOL_BRIDGE=1`, set by `run_proxy.sh`). A local PoC for Codex on SAP AI Core: it rewrites outbound Responses `custom` tools and `custom` `tool_choice` into SAP-compatible `function` tools, and accepts follow-up `custom_tool_call` / `custom_tool_call_output` items. `custom.format` grammar is not enforced by SAP or LiteLLM here — it is passed through as descriptive guidance only. It also prewarms the SAP OAuth token / deployment URL.
+- **`litellm_sap_schema_coercion.py`** (always on; disable with `LITELLM_ENABLE_SAP_SCHEMA_COERCION=0`). Normalizes SAP AI Core & Gemini translation-boundary quirks:
+  1. Coerces proto3-JSON string-encoded integer JSON Schema constraints (`minLength`/`maxLength`/`minItems`/`maxItems`/`minProperties`/`maxProperties`) to `int` inside `tools` and `response_format` (unblocks `agy` tool calls; see [docs/SAP_PITFALLS.md](./docs/SAP_PITFALLS.md) #11).
+  2. Enables `thinking`, `reasoning_effort`, and `tool_choice` in `GenAIHubOrchestrationConfig.get_supported_openai_params` and restores `tool_choice` into `model.params` (upstream `transform_request` pops and discards `tool_choice`).
+  3. Clamps Claude `thinking.budget_tokens` (`>= 1024`) and ensures `max_tokens > budget_tokens` so Sonnet/Haiku never fail with `400 - max_tokens must be greater than thinking.budget_tokens` (#5).
+  4. Coerces empty or stringified `tool_calls[].function.arguments` (e.g. `'""'` from replayed no-arg `tool_use.input`) to `"{}"` (#6).
+  5. Preserves Gemini `thoughtSignature` (`__sig_<base64>` on `tool_call.id`) across Turn 2+ tool calls and maps `generationConfig.thinkingConfig` to `reasoning_effort` in `GoogleGenAIAdapter`.
+- **`litellm_codex_custom_tool_bridge.py`** (enabled by `LITELLM_ENABLE_CODEX_CUSTOM_TOOL_BRIDGE=1`, set by `run_proxy.sh`). Caches the SAP OAuth token creator and orchestration `deployment_url` at the process level (avoiding per-request synchronous management-API discovery calls that block the asyncio event loop) and runs `prewarm()` on startup. Note: as of `litellm>=1.113.5`, Responses API `custom` tool bridging (`apply_patch`) is handled natively by upstream `litellm.responses.litellm_completion_transformation.custom_tools`.
 
 As of litellm `1.113.5` the `.venv` is **stock** — the former manual vendor deviation in `litellm/llms/sap/chat/transformation.py` (the `client_metadata` pop) is no longer present or needed upstream, so rebuilding `.venv` no longer drops a hand-edit.
 
