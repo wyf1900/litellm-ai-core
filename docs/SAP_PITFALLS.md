@@ -39,7 +39,7 @@ Priority: 🔴 highest · 🟠 high · 🟡 medium. Status reflects what we know
 
 | # | Pitfall | Hits which client | Our status | Priority |
 |---|---------|-------------------|------------|----------|
-| 11 | Gemini tool-schema integer constraints (`minLength`/`maxLength`/`minItems`/…) are sent as **proto3 JSON strings** (`"minLength":"1"`). A non-tolerant decoder fails deep in the body → opaque **400** before the request reaches AI Core. | **Antigravity CLI (`agy`)** — it is the trigger; `gemini-cli` is unaffected | ❌ **CONFIRMED gap on litellm 1.113.5** — SAP returns `400 - LLM Module: value at properties.name.minLength must be a number`. LiteLLM does **not** coerce. | 🔴 |
+| 11 | Gemini tool-schema integer constraints (`minLength`/`maxLength`/`minItems`/…) are sent as **proto3 JSON strings** (`"minLength":"1"`). A non-tolerant decoder fails deep in the body → opaque **400** before the request reaches AI Core. | **Antigravity CLI (`agy`)** — it is the trigger; `gemini-cli` is unaffected | ✅ **FIXED** by `litellm_sap_schema_coercion.py` (coerces string→int in tool/`response_format` schema subtrees inside the SAP `transform_request` choke point) | 🟢 keep |
 | 9 | SAP's Responses endpoint is a **tool-type allowlist** — only `type:"function"` is accepted; `custom` (Codex `apply_patch`), `web_search`, `tool_search` all 400. | **Codex** | ✅ handled by `litellm_codex_custom_tool_bridge.py` (rewrites `custom`→`function`) | 🟢 keep |
 | 5 | Claude extended thinking `thinking:{type:"enabled",budget_tokens}` is rejected by SAP — it wants `thinking:{type:"adaptive"}` + `output_config:{effort:…}`, and 400s if `budget_tokens` is sent alongside. | **Claude Code** (Opus 4.8 / Sonnet 4.6) | ❓ unverified | 🟠 |
 | 8 | Codex (`store=false`, `include=["reasoning.encrypted_content"]`) threads the prior turn's reasoning item (with `encrypted_content`) back into input → SAP's Azure Responses deployment **404s**. Dropping the whole item 400s (a `custom_tool_call` pairs with it by `id`): keep the item + `id`, delete only `encrypted_content`. | **Codex** (multi-turn) | ❓ bridge rewrites tools but likely does **not** strip `encrypted_content` | 🟠 |
@@ -79,9 +79,11 @@ Upgraded 1.83.14 → 1.113.5 on branch `upgrade-litellm`. Findings:
   which actually sends `client_metadata`.)
 - ❌ **#11 reproduces** — a `generateContent` request with a tool schema carrying
   `"minLength":"1"` (string) is rejected by SAP:
-  `400 - LLM Module: value at properties.name.minLength must be a number`. **This blocks
-  `agy` tool calls** and must be fixed on our side (coerce string→number in tool/schema
-  subtrees via a LiteLLM pre-call hook, before the request reaches SAP).
+  `400 - LLM Module: value at properties.name.minLength must be a number`.
+  ✅ **Fixed** by `litellm_sap_schema_coercion.py` (loaded unconditionally via
+  `sitecustomize.py`; disable with `LITELLM_ENABLE_SAP_SCHEMA_COERCION=0`). After the fix
+  the same request returns 200 with a correct `functionCall`, and a normal
+  numeric-int tool schema still works (no regression). **`agy` tool calls now work.**
 
 Still to exercise with real clients: #5 (Claude extended thinking), #8 (Codex multi-turn
 `encrypted_content`), #6/#12/#13.

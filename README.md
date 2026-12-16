@@ -63,11 +63,12 @@ This matches the current `~/.codex/config.toml` setup, which still uses:
 
 ## Known Local Patches
 
-- `sitecustomize.py` loads `litellm_codex_custom_tool_bridge.py` during proxy startup.
-- That bridge is a local PoC for Codex on SAP AI Core. It rewrites outbound Responses `custom` tools and `custom` `tool_choice` into SAP-compatible `function` tools, and it accepts follow-up `custom_tool_call` / `custom_tool_call_output` items.
-- `custom.format` grammar is not enforced by SAP or LiteLLM in this bridge. It is passed through as descriptive guidance only.
-- Separate from the repo-local bridge above, the current `.venv` has one manual vendor deviation from stock `litellm==1.83.14`: `.venv/lib/python3.11/site-packages/litellm/llms/sap/chat/transformation.py` includes `optional_params.pop("client_metadata", None)` inside `transform_request()`.
-- Revisit on the next cleanup pass: either upstream these changes properly or rebuild `.venv` and remove the vendor-side drift.
+Two local startup patches are loaded via `sitecustomize.py` (which the proxy picks up because `run_proxy.sh` puts the repo root on `PYTHONPATH`):
+
+- **`litellm_sap_schema_coercion.py`** (always on; disable with `LITELLM_ENABLE_SAP_SCHEMA_COERCION=0`). Coerces proto3-JSON string-encoded integer JSON Schema constraints (`minLength`/`maxLength`/`minItems`/`maxItems`/`minProperties`/`maxProperties`) to numbers inside the SAP `transform_request` choke point. Without it, tool schemas from the Antigravity CLI (`agy`) are rejected by SAP with `400 - LLM Module: value at ... must be a number`. See [docs/SAP_PITFALLS.md](./docs/SAP_PITFALLS.md) #11.
+- **`litellm_codex_custom_tool_bridge.py`** (enabled by `LITELLM_ENABLE_CODEX_CUSTOM_TOOL_BRIDGE=1`, set by `run_proxy.sh`). A local PoC for Codex on SAP AI Core: it rewrites outbound Responses `custom` tools and `custom` `tool_choice` into SAP-compatible `function` tools, and accepts follow-up `custom_tool_call` / `custom_tool_call_output` items. `custom.format` grammar is not enforced by SAP or LiteLLM here — it is passed through as descriptive guidance only. It also prewarms the SAP OAuth token / deployment URL.
+
+As of litellm `1.113.5` the `.venv` is **stock** — the former manual vendor deviation in `litellm/llms/sap/chat/transformation.py` (the `client_metadata` pop) is no longer present or needed upstream, so rebuilding `.venv` no longer drops a hand-edit.
 
 ## Claude Code
 
